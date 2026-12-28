@@ -123,7 +123,7 @@ typedef struct VMState {
     // Doubly linked list containing pages that have been written into disk
     LIST_ENTRY standbyList;
 
-    // Sparse array
+    // Sparse array indexed by frame number. See initializeVirtualMemory for design rational
     PPFN PFN_base;
 
 }VMState;
@@ -131,8 +131,7 @@ typedef struct VMState {
 extern VMState vmState;
 
 // Initialize Functions
-HANDLE
-CreateSharedMemorySection (
+HANDLE CreateSharedMemorySection (
     VOID
     );
 void initialize_lists(PULONG_PTR physical_page_numbers, PPFN pfnArray, ULONG_PTR physical_page_count);

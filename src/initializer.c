@@ -16,6 +16,10 @@ void initialize_lists (PULONG_PTR physical_page_numbers, PPFN pfnarray, ULONG_PT
     // Create the head of our standby list
     InitializeListHead(&vmState.standbyList);
 }
+// DESIGN: PFN_base is indexed directly by frame number for fast lookups.
+// Windows gives us large, scattered frame numbers so the indexes are going to be huge
+// We reserve that whole range in initializeVirtualMemory, but we only commit to memory the
+// PFNs we actually use (a sparse array).
 void initializeSparseArray(PULONG_PTR physical_page_numbers) {
     PPFN pfn;
     for (int i = 0; i < NUMBER_OF_PHYSICAL_PAGES; i++){
@@ -285,7 +289,7 @@ void initializeVirtualMemory() {
     if (vmState.PFN_base == NULL) {
         printf("InitializeVirtualMemory : could not allocate PFN_base\n");
     }
-    // Create an array of PFN's
+    // Create an array of PFN's NOTE NOT USED ANYMORE
     vmState.pfnarray = malloc(vmState.largestFN * sizeof(PFN));
     // Error check to see if pfnarray has been allocated
     if (vmState.pfnarray == NULL) {

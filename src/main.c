@@ -292,7 +292,6 @@ void tearDownVirtualMemory(){
     free(vmState.physical_page_numbers);
     free(vmState.pfnarray);
     free(vmState.pageTable);
-
 }
 VOID
 full_virtual_memory_test (

@@ -49,7 +49,7 @@ void pageFaultHandler(PULONG_PTR fault_va, PTHREAD_INFO threadInfo) {
     pte = va_to_pte(fault_va);
     // Check if pte is in transition format in order to do soft faulting, reclaiming back its page
     if (IS_PTE_TRANSITION(pte)) {
-        // Soft fault/ rescue
+        // Soft fault/rescue
         frameNumber = pte->transitionFormat.frameNumber;
         freePage = vmState.PFN_base + frameNumber;
         // Check where the rescued page is so that we can grab the lock and remove it from that list

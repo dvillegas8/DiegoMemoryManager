@@ -39,6 +39,8 @@ PPFN pop_page(PLIST_ENTRY head) {
 }
 
 // Get a page from the active list
+// This is used when we run out of pages from the free list, hence we choose
+// a "victim" from the active list that we will repurpose
 PPFN find_victim(PLIST_ENTRY head) {
     if (head->Flink == head) {
         printf("find_victim : empty list");
@@ -54,6 +56,14 @@ PPFN find_victim(PLIST_ENTRY head) {
     head->Blink = &pageBefore->entry;
     return victim;
 }
+// Returns a physical page for a fault (either first touch or a hard fault), never
+// returns NULL
+// The pages can come from the following places:
+// 1. Free list - nobody owns it
+// 2. StandbyList - for REPURPOSE: the page still holds the owner's data, which is
+// also on disk, so we take it and change the old owner's PTE to disk format
+// 3. Neither - wake up the trimmer and wait for the writer to finish a batch then try again
+// Important Note: Caller must zero page since there still may be old owner's data
 PPFN getFreePage() {
     PLIST_ENTRY head;
     PPFN freePage;
@@ -62,39 +72,46 @@ PPFN getFreePage() {
     while(freePage == NULL){
         EnterCriticalSection(&vmState.freeListLock);
         head = &vmState.freeList;
-        // Check if Free list is empty
+        // Try grabbing a page from the free list first. No owner, so no PTE needs updating
         if(!IsListEmpty(head)) {
-            // Get a free page from the free list
             freePage = pop_page(head);
         }
         LeaveCriticalSection(&vmState.freeListLock);
         if (freePage == NULL) {
+            // Need to repurpose since we didn't grab a page from the free list
+            // Repurposing means editing the PTE, so grab the page table lock first
+            // Lock Hierarchy: page table -> list -> page
             EnterCriticalSection(&vmState.pageTableLock);
             EnterCriticalSection(&vmState.standbyListLock);
             head = &vmState.standbyList;
             // Check if standby list is empty
             if(!IsListEmpty(head)) {
-                // Get a free page from the standby list
+                // Get a page from the standby list
                 freePage = pop_page(head);
                 EnterCriticalSection(&vmState.pageLocks[freePage->lockIndex]);
+                // For debugging purposes
                 vmState.pageLocksStatus[freePage->lockIndex] = 1;
                 ASSERT(freePage->diskIndex < NUMBER_OF_DISK_PAGES);
                 // Turn old PTE into disk format
                 PPTE old_pte = freePage->pte;
                 ASSERT(old_pte);
                 ASSERT(old_pte->DiskFormat.invalid == 0);
-                // Save the contents (which is on disk) of the page into the original PTE because its page is being
-                // repurposed
+                // old owner's data lives on disk, so update the old pte to
+                // include the disk slot the data lives in
                 old_pte->DiskFormat.diskIndex = freePage->diskIndex;
-                // Clear diskIndex in page that was repurposed for a hard fault
+                // Clear diskIndex in page since it is being repurposed
                 freePage->diskIndex = 0;
                 old_pte->DiskFormat.status = PTE_ON_DISK;
+                // TODO: Double check that valid bit is set to 0
                 vmState.pageLocksStatus[freePage->lockIndex] = 0;
                 LeaveCriticalSection(&vmState.pageLocks[freePage->lockIndex]);
             }
             LeaveCriticalSection(&vmState.standbyListLock);
             LeaveCriticalSection(&vmState.pageTableLock);
         }
+        // Out of pages: start trimmer and wait for writer to finish since only
+        // then pages will be available on standby, All locks are released above,
+        // so trimmer and writer can run
         if (freePage == NULL) {
             SetEvent(vmState.startTrimmer);
             WaitForSingleObject(vmState.finishWriter, INFINITE);
@@ -102,18 +119,19 @@ PPFN getFreePage() {
     }
     return freePage;
 }
-// Helps us remove a page from anywhere in a list
+// Removes a page (pageRemoved) from anywhere in whatever list it belongs too
+// Used mainly for soft faults, to rescue a page from the modified or standby list
+// Caller must hold that list's lock (we know what list the page belongs to using pfn->status)
+// Afterward, the caller is responsible for updating status
 void removePage(PLIST_ENTRY pageRemoved) {
     // Get the page after
     PLIST_ENTRY after = pageRemoved->Flink;
     // Get the page before
     PLIST_ENTRY previous = pageRemoved->Blink;
-    // Connect
+    // Connect the list together after removal
     after->Blink = previous;
     previous->Flink = after;
     // Page doesn't belong to any list, make it point towards itself
     pageRemoved->Flink = pageRemoved;
     pageRemoved->Blink = pageRemoved;
 }
-
-//

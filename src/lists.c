@@ -4,7 +4,8 @@
 
 #include "util.h"
 
-// Method which adds a new entry into our free list
+// Inserts pages at the tail so the list stays in this order:
+// head->flink = oldest page, head -> blink = newest
 void add_entry(PLIST_ENTRY head, PFN* newpfn) {
     PLIST_ENTRY previousNewestEntry = head->Blink;
     // Makes new entry/pfn Blink point towards the entry before it
@@ -17,7 +18,7 @@ void add_entry(PLIST_ENTRY head, PFN* newpfn) {
     head->Blink = &newpfn->entry;
 }
 
-// Get a free page from the free list
+// Remove a page from the head, which removes the oldest page on the list
 PPFN pop_page(PLIST_ENTRY head) {
     // Check for empty list
     if (head->Flink == head) {
@@ -38,9 +39,7 @@ PPFN pop_page(PLIST_ENTRY head) {
     return freePage;
 }
 
-// Get a page from the active list
-// This is used when we run out of pages from the free list, hence we choose
-// a "victim" from the active list that we will repurpose
+// Take a page from the tail, which removes the newly added page
 PPFN find_victim(PLIST_ENTRY head) {
     if (head->Flink == head) {
         printf("find_victim : empty list");

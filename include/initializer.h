@@ -28,7 +28,8 @@
 // This is intentionally a power of two so we can use masking to stay
 // within bounds.
 //  We subtract two here because (1) we know that disk slot 0 is ALWAYS ignored, and (2) we need
-//  to ensure that we don't run out of space.
+//  to ensure that we don't run out of space, meaning we guarantee a free disk slot
+// whenever standby list is empty
 #define VIRTUAL_ADDRESS_SIZE_IN_PAGES                  (NUMBER_OF_PHYSICAL_PAGES + NUMBER_OF_DISK_PAGES - 2)
 #define VIRTUAL_ADDRESS_SIZE_IN_BYTES                  (VIRTUAL_ADDRESS_SIZE_IN_PAGES * PAGE_SIZE)
 #define VIRTUAL_ADDRESS_SIZE_IN_UNSIGNED_CHUNKS        (VIRTUAL_ADDRESS_SIZE_IN_BYTES / sizeof (ULONG_PTR))

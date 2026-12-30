@@ -325,7 +325,24 @@ full_virtual_memory_test (
     }
     SetEvent(vmState.exitEvent);
     printf("exit event fired\n");
+    // Want to wait on writer and trimmer threads to finish their work before we shut down
+    // everything. We will collect all thread handles and wait for them
+    HANDLE trimmerAndWriterThreads[NUM_OF_TRIMMER_THREADS + NUM_OF_WRITER_THREADS];
+    int numThreads = 0;
+    for (int i = 0; i < NUM_OF_TRIMMER_THREADS; i++) {
+        trimmerAndWriterThreads[numThreads] = vmState.trimmerThreads[i].ThreadHandle;
+        numThreads++;
+    }
+    for (int i = 0; i < NUM_OF_WRITER_THREADS; i++) {
+        trimmerAndWriterThreads[numThreads] = vmState.writerThreads[i].ThreadHandle;
+        numThreads++;
+    }
     ResetEvent(vmState.exitEvent);
+    ReturnValue = WaitForMultipleObjects(numThreads, trimmerAndWriterThreads, TRUE, INFINITE);
+    if (ReturnValue == WAIT_FAILED) {
+        printf("full_virtual_memory_test : wait for trimmer/writer failed, error %u\n",
+        GetLastError());
+    }
     //
     // Now that we're done with our memory we can be a good
     // citizen and free it.

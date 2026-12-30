@@ -43,7 +43,7 @@ VOID writeToDisk(PVOID context) {
         // TODO: Make this more efficient because we just linear walk through the disk
         // Look for a disk_page that is available
         // We will start from the last used disk index
-        // // Flag to see if we got a disk index
+        // Flag to see if we got a disk index
         BOOL disk_slot_found = FALSE;
         diskPagesFound = 0;
         for(ULONG64 i = 0; i < NUMBER_OF_DISK_PAGES; i++) {
@@ -91,8 +91,23 @@ VOID writeToDisk(PVOID context) {
         if(numVictims < batchSize) {
             batchSize = numVictims;
         }
-        // Case for when we do find a disk slot but we have no victims since user thread soft faulted
+        // Case for when we have zero victioms. The following two cases happened:
+        // 1. Disk is full: no free slots so batchsize = 0 and we popped no pages so we cant
+        // do our work
+        // 2. Modified List is Empty: user threads soft faulted the remaining pages off the list
+        // which can happen since we release the lock fot the modified
         if (numVictims == 0) {
+            // Writer thread will sleep until it is woken by trimmer or exit event is fired.
+            // The reason for this is so that we don't continue trying to do work forever, which
+            // can happen if the disk is full and there is still pages in the modified list
+            // IMPORTANT CASE: User thread cannot get in getFreePage (standby has zero pages)
+            // at least one disk slot will be empty because of the -2 to virtual pages so next wake up
+            // will be able to write
+            index = WaitForMultipleObjects (ARRAYSIZE(events), events, FALSE, INFINITE);
+            if (index == EXIT_EVENT_INDEX) {
+                printf("writer exit event\n");
+                return;
+            }
             continue;
         }
         // Means that there is no disk page available & we didn't pull any victims

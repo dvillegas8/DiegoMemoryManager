@@ -53,6 +53,7 @@ void pageFaultHandler(PULONG_PTR fault_va, PTHREAD_INFO threadInfo) {
         frameNumber = pte->transitionFormat.frameNumber;
         freePage = vmState.PFN_base + frameNumber;
         // Check where the rescued page is so that we can grab the lock and remove it from that list
+        // Check modified list
         if(freePage->status == PFN_MODIFIED){
             EnterCriticalSection(&vmState.modifiedListLock);
             EnterCriticalSection(&vmState.pageLocks[freePage->lockIndex]);
@@ -66,6 +67,7 @@ void pageFaultHandler(PULONG_PTR fault_va, PTHREAD_INFO threadInfo) {
             LeaveCriticalSection(&vmState.pageLocks[freePage->lockIndex]);
             LeaveCriticalSection(&vmState.modifiedListLock);
         }
+        // Check if it's going to be written
         if (freePage->status == PFN_MIDWRITE) {
             EnterCriticalSection(&vmState.pageLocks[freePage->lockIndex]);
             if (freePage->status == PFN_MIDWRITE) {
@@ -73,6 +75,7 @@ void pageFaultHandler(PULONG_PTR fault_va, PTHREAD_INFO threadInfo) {
             }
             LeaveCriticalSection(&vmState.pageLocks[freePage->lockIndex]);
         }
+        // Check if it's in the standbylist
         if (freePage->status == PFN_STANDBY){
             EnterCriticalSection(&vmState.standbyListLock);
             EnterCriticalSection(&vmState.pageLocks[freePage->lockIndex]);
@@ -81,11 +84,12 @@ void pageFaultHandler(PULONG_PTR fault_va, PTHREAD_INFO threadInfo) {
             if (freePage->status == PFN_STANDBY) {
                 removePage(&freePage->entry);
                 freePage->status = PFN_MIDRESCUE;
+                clearDiskSlot(freePage->diskIndex);
+                freePage->diskIndex = 0;
             }
             vmState.pageLocksStatus[freePage->lockIndex] = 0;
             LeaveCriticalSection(&vmState.pageLocks[freePage->lockIndex]);
             LeaveCriticalSection(&vmState.standbyListLock);
-            clearDiskSlot(freePage->diskIndex);
         }
         // Keep in mind of a case where we grab a page mid write, however we don't need to do anything since
         // the page doesn't belong to a list for now

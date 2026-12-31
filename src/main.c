@@ -337,12 +337,12 @@ full_virtual_memory_test (
         trimmerAndWriterThreads[numThreads] = vmState.writerThreads[i].ThreadHandle;
         numThreads++;
     }
-    ResetEvent(vmState.exitEvent);
     ReturnValue = WaitForMultipleObjects(numThreads, trimmerAndWriterThreads, TRUE, INFINITE);
     if (ReturnValue == WAIT_FAILED) {
-        printf("full_virtual_memory_test : wait for trimmer/writer failed, error %u\n",
-        GetLastError());
+        printf("full_virtual_memory_test : wait for trimmer/writer failed");
+        DebugBreak();
     }
+    ResetEvent(vmState.exitEvent);
     //
     // Now that we're done with our memory we can be a good
     // citizen and free it.

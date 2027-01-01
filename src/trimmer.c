@@ -17,7 +17,7 @@ VOID trimPage(PVOID context) {
     PPFN victims[MAXIMUM_TRIM_BATCH];
     ULONG numVictims;
     PPTE ptes[MAXIMUM_TRIM_BATCH];
-    PULONG_PTR virtualAddresses[MAXIMUM_TRIM_BATCH];
+    PVOID virtualAddresses[MAXIMUM_TRIM_BATCH];
     ULONG64 frameNumbers[MAXIMUM_TRIM_BATCH];
 
     // Get all thread information

@@ -16,7 +16,7 @@
 #define DEFAULT_CREATION_FLAGS  0
 #define AUTO_RESET              FALSE
 
-#define NUM_OF_USER_THREADS     1
+#define NUM_OF_USER_THREADS     2
 #define NUM_OF_TRIMMER_THREADS  1
 #define NUM_OF_WRITER_THREADS   1
 

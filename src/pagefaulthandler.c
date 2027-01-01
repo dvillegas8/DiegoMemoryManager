@@ -47,6 +47,8 @@ void pageFaultHandler(PULONG_PTR fault_va, PTHREAD_INFO threadInfo) {
 
     // We need the pte because the pte contains the information we need to (re)construct the va to the right contents
     pte = va_to_pte(fault_va);
+    // TODO: add multiple user threads: add a leave to this lock but figure out WHEN
+    EnterCriticalSection(&vmState.pageTableLock);
     // Check if pte is in transition format in order to do soft faulting, reclaiming back its page
     if (IS_PTE_TRANSITION(pte)) {
         // Soft fault/rescue
